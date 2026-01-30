@@ -13,32 +13,29 @@ def home():
 def translate():
     try:
         data = request.json
-        words = data.get('q', [])
+        text_segments = data.get('q', []) # Це можуть бути слова АБО цілі речення
         target_lang = data.get('target', 'en')
         
-        if not words:
+        if not text_segments:
             return jsonify({"translatedText": []})
 
-        # === ЗМІНА 1: Жорсткий ліміт ===
-        # Якщо слів більше 50, беремо тільки перші 50.
-        # Це врятує сервер від перевантаження.
-        if len(words) > 50:
-             print(f"⚠️ Trimming request from {len(words)} to 50 words to avoid timeout.")
-             words = words[:50]
+        # === ВАЖЛИВО ===
+        # Ми не обрізаємо запит жорстко. Ми довіряємо клієнту (розширенню),
+        # що він надішле адекватну кількість (ми налаштуємо це в content.js).
+        # Але про всяк випадок ліміт 100 сегментів, щоб не впала пам'ять.
+        if len(text_segments) > 100:
+             text_segments = text_segments[:100]
 
-        print(f"🔄 Translating {len(words)} words...")
+        print(f"🔄 Translating batch of {len(text_segments)} segments...")
         
         translator = GoogleTranslator(source='auto', target=target_lang)
-        
-        # deep-translator робить запити послідовно або групами, це довго.
-        translated_list = translator.translate_batch(words)
+        translated_list = translator.translate_batch(text_segments)
 
         return jsonify({"translatedText": translated_list})
 
     except Exception as e:
         print(f"❌ Error: {e}")
-        # Повертаємо пустий список замість помилки 500, щоб розширення не ламалось
-        return jsonify({"translatedText": [], "error": str(e)}), 200
+        return jsonify({"error": str(e), "translatedText": []}), 500
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
