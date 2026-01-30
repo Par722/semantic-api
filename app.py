@@ -3,42 +3,42 @@ from flask_cors import CORS
 from deep_translator import GoogleTranslator
 
 app = Flask(__name__)
-# Дозволяємо запити з будь-якого джерела (для роботи розширення)
 CORS(app)
 
 @app.route('/', methods=['GET'])
 def home():
-    return jsonify({"status": "online", "message": "Semantic Immersion API is running"})
+    return jsonify({"status": "online"})
 
 @app.route('/translate', methods=['POST'])
 def translate():
     try:
-        # Отримуємо дані від розширення
         data = request.json
         words = data.get('q', [])
         target_lang = data.get('target', 'en')
         
-        if not words or not isinstance(words, list):
-            return jsonify({"error": "Invalid data format. 'q' must be a list of words."}), 400
+        if not words:
+            return jsonify({"translatedText": []})
 
-        # Ліміт для безпеки (щоб не перевантажити безкоштовний сервер)
-        if len(words) > 500:
-             words = words[:500]
+        # === ЗМІНА 1: Жорсткий ліміт ===
+        # Якщо слів більше 50, беремо тільки перші 50.
+        # Це врятує сервер від перевантаження.
+        if len(words) > 50:
+             print(f"⚠️ Trimming request from {len(words)} to 50 words to avoid timeout.")
+             words = words[:50]
 
-        print(f"🔄 Receiving {len(words)} words for translation...")
+        print(f"🔄 Translating {len(words)} words...")
         
-        # Використовуємо Google Translate (через бібліотеку deep-translator)
-        # Це працює без API ключів
         translator = GoogleTranslator(source='auto', target=target_lang)
         
-        # Batch translation (переклад списком)
+        # deep-translator робить запити послідовно або групами, це довго.
         translated_list = translator.translate_batch(words)
 
         return jsonify({"translatedText": translated_list})
 
     except Exception as e:
         print(f"❌ Error: {e}")
-        return jsonify({"error": str(e)}), 500
+        # Повертаємо пустий список замість помилки 500, щоб розширення не ламалось
+        return jsonify({"translatedText": [], "error": str(e)}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
